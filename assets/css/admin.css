@@ -1,0 +1,18 @@
+.mygal-box h4 { margin: 1em 0 0.5em; }
+.mygal-box__row { margin-top: 0; }
+.mygal-pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mygal-pick__preview:empty { display: none; }
+.mygal-pick__img { display: block; width: 110px; height: 80px; object-fit: cover; border-radius: 8px; border: 1px solid #c3c4c7; }
+.mygal-pick__file { display: inline-block; padding: 6px 10px; background: #f0f0f1; border-radius: 6px; font-family: monospace; }
+
+.mygal-intro { background: #fff; border-left: 4px solid #0f8b8d; padding: 4px 16px; margin: 12px 0 8px; max-width: 980px; }
+.mygal-settings .form-table th { width: 260px; }
+.mygal-tabpanel { background: #fff; border: 1px solid #c3c4c7; border-top: 0; padding: 4px 20px 10px; max-width: 980px; }
+.mygal-range { vertical-align: middle; width: 220px; }
+.mygal-range__out { display: inline-block; min-width: 2.2em; font-weight: 600; }
+.mygal-tools { display: flex; gap: 10px; flex-wrap: wrap; }
+.mygal-tools__form { margin: 0; }
+
+.mygal-bulk__cat { display: inline-block; margin: 0 16px 6px 0; }
+.mygal-bulk__status { font-weight: 600; color: #0b6b6d; }
+.mygal-bulk__status.is-error { color: #b32d2e; }
