@@ -58,6 +58,8 @@ function mygal_fields() {
 		'gap'               => array( 'group' => 'grid', 'type' => 'range', 'label' => __( 'Gap between items', 'my-gallery' ), 'default' => 20, 'min' => 0, 'max' => 60, 'unit' => 'px', 'desc' => __( 'Also used by the slider.', 'my-gallery' ) ),
 		'bp_tablet'         => array( 'group' => 'grid', 'type' => 'number', 'label' => __( 'Tablet breakpoint (max width)', 'my-gallery' ), 'default' => 1000, 'min' => 600, 'max' => 1600, 'unit' => 'px' ),
 		'bp_mobile'         => array( 'group' => 'grid', 'type' => 'number', 'label' => __( 'Mobile breakpoint (max width)', 'my-gallery' ), 'default' => 600, 'min' => 320, 'max' => 900, 'unit' => 'px' ),
+		'slider_on_tablet'  => array( 'group' => 'grid', 'type' => 'checkbox', 'label' => __( 'Use slider on tablet', 'my-gallery' ), 'default' => $no, 'desc' => __( 'Grid layout only. At or below the tablet breakpoint the grid becomes a slider (number of slides: "Slides visible, tablet" on the Slider tab).', 'my-gallery' ) ),
+		'slider_on_mobile'  => array( 'group' => 'grid', 'type' => 'checkbox', 'label' => __( 'Use slider on mobile', 'my-gallery' ), 'default' => $no, 'desc' => __( 'Grid layout only. At or below the mobile breakpoint the grid becomes a slider (number of slides: "Slides visible, mobile" on the Slider tab).', 'my-gallery' ) ),
 
 		// ---- Slider --------------------------------------------------
 		'slides_desktop'    => array( 'group' => 'slider', 'type' => 'number', 'label' => __( 'Slides visible, desktop', 'my-gallery' ), 'default' => 3, 'min' => 1, 'max' => 8 ),
@@ -98,7 +100,8 @@ function mygal_fields() {
 		'zoom_step'         => array( 'group' => 'lightbox', 'type' => 'number', 'label' => __( 'Zoom step (buttons)', 'my-gallery' ), 'default' => 0.5, 'min' => 0.25, 'max' => 2, 'step' => 0.25, 'unit' => '×' ),
 		'zoom_wheel'        => array( 'group' => 'lightbox', 'type' => 'checkbox', 'label' => __( 'Mouse wheel zoom', 'my-gallery' ), 'default' => $yes ),
 		'lb_counter'        => array( 'group' => 'lightbox', 'type' => 'checkbox', 'label' => __( 'Show counter (3 / 12)', 'my-gallery' ), 'default' => $yes ),
-		'lb_caption'        => array( 'group' => 'lightbox', 'type' => 'checkbox', 'label' => __( 'Show title & description', 'my-gallery' ), 'default' => $yes ),
+		'lb_title'          => array( 'group' => 'lightbox', 'type' => 'checkbox', 'label' => __( 'Show title below the image', 'my-gallery' ), 'default' => $yes, 'desc' => __( 'The item title under the image in the lightbox. Turn off to hide it (e.g. when titles are file names).', 'my-gallery' ) ),
+		'lb_desc'           => array( 'group' => 'lightbox', 'type' => 'checkbox', 'label' => __( 'Show description below the image', 'my-gallery' ), 'default' => $yes ),
 		'lb_loop'           => array( 'group' => 'lightbox', 'type' => 'checkbox', 'label' => __( 'Loop previous / next', 'my-gallery' ), 'default' => $yes ),
 		'lb_video_autoplay' => array( 'group' => 'lightbox', 'type' => 'checkbox', 'label' => __( 'Autoplay videos', 'my-gallery' ), 'default' => $yes ),
 		'lb_bg'             => array( 'group' => 'lightbox', 'type' => 'color', 'label' => __( 'Lightbox background', 'my-gallery' ), 'default' => '#041a1c' ),
@@ -201,5 +204,11 @@ function mygal_sanitize_settings( $input ) {
  */
 function mygal_settings() {
 	$saved = get_option( 'mygal_settings', array() );
-	return array_merge( mygal_defaults(), is_array( $saved ) ? $saved : array() );
+	$saved = is_array( $saved ) ? $saved : array();
+	// Upgrade: the old single "title & description" switch now controls both new switches.
+	if ( isset( $saved['lb_caption'] ) && ! isset( $saved['lb_title'] ) ) {
+		$saved['lb_title'] = $saved['lb_caption'];
+		$saved['lb_desc']  = $saved['lb_caption'];
+	}
+	return array_merge( mygal_defaults(), $saved );
 }

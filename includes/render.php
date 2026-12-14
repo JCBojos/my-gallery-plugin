@@ -243,6 +243,9 @@ function mygal_shortcode( $atts ) {
 	++$n;
 	$id     = 'mygal-' . $n;
 	$slider = 'slider' === $s['layout'];
+	// Grid that turns into a slider at the tablet / mobile breakpoint.
+	$resp_t = ! $slider && ! empty( $s['slider_on_tablet'] );
+	$resp_m = ! $slider && ! empty( $s['slider_on_mobile'] );
 
 	// Build items + collect categories.
 	$items = '';
@@ -351,7 +354,12 @@ function mygal_shortcode( $atts ) {
 		'zoomStep'   => (float) $s['zoom_step'],
 		'wheel'      => (int) $s['zoom_wheel'],
 		'counter'    => (int) $s['lb_counter'],
-		'caption'    => (int) $s['lb_caption'],
+		'lbTitle'    => (int) $s['lb_title'],
+		'lbDesc'     => (int) $s['lb_desc'],
+		'bpTablet'   => (int) $s['bp_tablet'],
+		'bpMobile'   => (int) $s['bp_mobile'],
+		'sliderTablet' => $resp_t ? 1 : 0,
+		'sliderMobile' => $resp_m ? 1 : 0,
 		'lbLoop'     => (int) $s['lb_loop'],
 		'vAutoplay'  => (int) $s['lb_video_autoplay'],
 		'lbBg'       => 'rgba(' . mygal_rgb( $s['lb_bg'] ) . ',' . ( $s['lb_bg_opacity'] / 100 ) . ')',
@@ -392,10 +400,13 @@ function mygal_shortcode( $atts ) {
 		$slider ? (int) $s['slides_desktop'] : (int) $s['cols_desktop']
 	);
 	$css  = '#' . $id . '{' . $vars . '}';
-	$t    = $slider ? (int) $s['slides_tablet'] : (int) $s['cols_tablet'];
-	$m    = $slider ? (int) $s['slides_mobile'] : (int) $s['cols_mobile'];
-	$css .= '@media (max-width:' . (int) $s['bp_tablet'] . 'px){#' . $id . '{--mygal-cols:' . $t . ';--mygal-spv:' . $t . '}}';
-	$css .= '@media (max-width:' . (int) $s['bp_mobile'] . 'px){#' . $id . '{--mygal-cols:' . $m . ';--mygal-spv:' . $m . '}}';
+	// Per breakpoint: columns for the grid, slides-per-view for the slider.
+	$t_cols = $slider ? (int) $s['slides_tablet'] : (int) $s['cols_tablet'];
+	$m_cols = $slider ? (int) $s['slides_mobile'] : (int) $s['cols_mobile'];
+	$t_spv  = ( $slider || $resp_t ) ? (int) $s['slides_tablet'] : $t_cols;
+	$m_spv  = ( $slider || $resp_m ) ? (int) $s['slides_mobile'] : $m_cols;
+	$css .= '@media (max-width:' . (int) $s['bp_tablet'] . 'px){#' . $id . '{--mygal-cols:' . $t_cols . ';--mygal-spv:' . $t_spv . '}}';
+	$css .= '@media (max-width:' . (int) $s['bp_mobile'] . 'px){#' . $id . '{--mygal-cols:' . $m_cols . ';--mygal-spv:' . $m_spv . '}}';
 
 	static $custom_printed = false;
 	if ( ! $custom_printed && ! empty( $s['custom_css'] ) ) {

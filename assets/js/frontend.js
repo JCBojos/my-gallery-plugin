@@ -13,6 +13,8 @@
 
 	function qs(sel, ctx) { return (ctx || doc).querySelector(sel); }
 	function qsa(sel, ctx) { return Array.prototype.slice.call((ctx || doc).querySelectorAll(sel)); }
+	// Some themes rewrite page markup (e.g. wrapping text in <mark>), which can leak into attributes.
+	function clean(s) { return (s || '').replace(/<\/?mark\b[^>]*>/gi, ''); }
 	function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
 	function el(tag, cls, html) {
 		var n = doc.createElement(tag);
@@ -215,10 +217,8 @@
 
 			// Caption.
 			caption.innerHTML = '';
-			if (cfg.caption) {
-				if (it.title) { caption.appendChild(el('span', 'mygal-lb__ctitle')).textContent = it.title; }
-				if (it.desc) { caption.appendChild(el('span', 'mygal-lb__cdesc')).textContent = it.desc; }
-			}
+			if (cfg.lbTitle && it.title) { caption.appendChild(el('span', 'mygal-lb__ctitle')).textContent = it.title; }
+			if (cfg.lbDesc && it.desc) { caption.appendChild(el('span', 'mygal-lb__cdesc')).textContent = it.desc; }
 
 			// Preload neighbours.
 			[i - 1, i + 1].forEach(function (k) {
@@ -421,7 +421,7 @@
 	function Gallery(root) {
 		var self = this;
 		this.root = root;
-		try { this.cfg = JSON.parse(root.getAttribute('data-mygal')) || {}; } catch (e) { this.cfg = {}; }
+		try { this.cfg = JSON.parse(clean(root.getAttribute('data-mygal'))) || {}; } catch (e) { this.cfg = {}; }
 		this.items = qsa('.mygal__item', root);
 		this.empty = qs('.mygal__none', root);
 		this.slider = null;
@@ -434,7 +434,7 @@
 
 		// Lightbox
 		if (this.cfg.lightbox) {
-			root.addEventListener('click', function (e) {
+			this.onClick = function (e) {
 				var a = e.target.closest ? e.target.closest('.mygal__link') : null;
 				if (!a || !root.contains(a) || a.tagName !== 'A') { return; }
 				if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) { return; }
@@ -443,22 +443,97 @@
 				var list = vis.map(function (li) { return self.data(li); });
 				var idx = vis.indexOf(a.closest('.mygal__item'));
 				Lightbox.open(list, Math.max(0, idx), self.cfg, a);
-			});
+			};
+			root.addEventListener('click', this.onClick);
 		}
 
 		if (this.cfg.layout === 'slider') { this.slider = new Slider(this); }
+		else { this.initResponsive(); }
 	}
+
+	/* Grid that becomes a slider at the tablet / mobile breakpoints (same breakpoints as the CSS). */
+	Gallery.prototype.initResponsive = function () {
+		var self = this, c = this.cfg;
+		this.mqOff = [];
+		if (!win.matchMedia || (!c.sliderTablet && !c.sliderMobile)) { return; }
+		var mqT = win.matchMedia('(max-width:' + (c.bpTablet || 1000) + 'px)');
+		var mqM = win.matchMedia('(max-width:' + (c.bpMobile || 600) + 'px)');
+		function check() {
+			var want = mqM.matches ? !!c.sliderMobile : (mqT.matches && !!c.sliderTablet);
+			self.setSliderMode(want);
+		}
+		[mqT, mqM].forEach(function (mq) {
+			if (mq.addEventListener) { mq.addEventListener('change', check); self.mqOff.push(function () { mq.removeEventListener('change', check); }); }
+			else if (mq.addListener) { mq.addListener(check); self.mqOff.push(function () { mq.removeListener(check); }); }
+		});
+		check();
+	};
+
+	Gallery.prototype.setSliderMode = function (on) {
+		if (on === !!this.slider) { return; }
+		var root = this.root, c = this.cfg, t = c.i18n || {};
+		var list = qs('.mygal__grid, .mygal__track', root);
+		if (!list) { return; }
+		var wrap;
+		if (on) {
+			wrap = el('div', 'mygal__slider');
+			var vp = el('div', 'mygal__viewport');
+			list.parentNode.insertBefore(wrap, list);
+			wrap.appendChild(vp);
+			vp.appendChild(list);
+			list.className = 'mygal__track';
+			if (c.arrows) {
+				[['prev', t.prev || 'Previous'], ['next', t.next || 'Next']].forEach(function (a) {
+					var b = el('button', 'mygal__arrow mygal__arrow--' + a[0], ICON[a[0]].replace('<svg ', '<svg width="22" height="22" '));
+					b.type = 'button';
+					b.setAttribute('aria-label', a[1]);
+					wrap.appendChild(b);
+				});
+			}
+			if (c.dots) {
+				var dots = el('div', 'mygal__dots');
+				dots.setAttribute('role', 'group');
+				dots.setAttribute('aria-label', t.slides || 'Slides');
+				wrap.appendChild(dots);
+			}
+			root.classList.remove('mygal--grid');
+			root.classList.add('mygal--slider');
+			this.slider = new Slider(this);
+		} else {
+			this.slider.destroy();
+			this.slider = null;
+			wrap = list.closest ? list.closest('.mygal__slider') : null;
+			list.className = 'mygal__grid';
+			list.style.transform = '';
+			list.style.transition = '';
+			if (wrap && wrap.parentNode) { wrap.parentNode.insertBefore(list, wrap); wrap.parentNode.removeChild(wrap); }
+			root.classList.remove('mygal--slider');
+			root.classList.add('mygal--grid');
+		}
+	};
 
 	Gallery.prototype.data = function (li) {
 		var a = qs('.mygal__link', li);
 		return {
-			type: a.getAttribute('data-type') || 'image',
-			kind: a.getAttribute('data-kind') || 'image',
-			src: a.getAttribute('href'),
-			poster: a.getAttribute('data-poster') || '',
-			title: a.getAttribute('data-title') || '',
-			desc: a.getAttribute('data-desc') || ''
+			type: clean(a.getAttribute('data-type')) || 'image',
+			kind: clean(a.getAttribute('data-kind')) || 'image',
+			src: clean(a.getAttribute('href')),
+			poster: clean(a.getAttribute('data-poster')),
+			title: clean(a.getAttribute('data-title')),
+			desc: clean(a.getAttribute('data-desc'))
 		};
+	};
+
+	// True when another script re-created our inner markup (our stored nodes are no longer in the page).
+	Gallery.prototype.stale = function () {
+		var probe = this.items[0] || qs('.mygal__filter', this.root);
+		return !!probe && !this.root.contains(probe);
+	};
+
+	Gallery.prototype.destroy = function () {
+		if (this.mqOff) { this.mqOff.forEach(function (off) { off(); }); this.mqOff = []; }
+		if (this.onClick) { this.root.removeEventListener('click', this.onClick); this.onClick = null; }
+		if (this.slider) { this.slider.destroy(); this.slider = null; }
 	};
 
 	Gallery.prototype.visible = function () {
@@ -509,6 +584,8 @@
 		this.spv = 1;
 		this.timer = null;
 		this.paused = false;
+		this.offs = [];
+		this.ro = null;
 
 		if (this.prev) { this.prev.addEventListener('click', function () { self.step(-1); self.restart(); }); }
 		if (this.next) { this.next.addEventListener('click', function () { self.step(1); self.restart(); }); }
@@ -517,13 +594,13 @@
 
 		var rt;
 		function onResize() { clearTimeout(rt); rt = setTimeout(function () { self.update(true); }, 80); }
-		win.addEventListener('resize', onResize);
-		win.addEventListener('orientationchange', onResize);
-		if (win.ResizeObserver) { new ResizeObserver(onResize).observe(this.viewport); }
-		win.addEventListener('load', function () { self.update(true); });
+		this.bind(win, 'resize', onResize);
+		this.bind(win, 'orientationchange', onResize);
+		if (win.ResizeObserver) { this.ro = new ResizeObserver(onResize); this.ro.observe(this.viewport); }
+		this.bind(win, 'load', function () { self.update(true); });
 
 		// Keyboard arrows when focus is inside the slider.
-		this.root.addEventListener('keydown', function (e) {
+		this.bind(this.root, 'keydown', function (e) {
 			if (e.key === 'ArrowLeft') { self.step(-1); self.restart(); }
 			else if (e.key === 'ArrowRight') { self.step(1); self.restart(); }
 		});
@@ -531,19 +608,32 @@
 		// Autoplay
 		if (this.cfg.autoplay && !reduceMotion) {
 			if (this.cfg.pauseHover) {
-				this.root.addEventListener('mouseenter', function () { self.paused = true; });
-				this.root.addEventListener('mouseleave', function () { self.paused = false; });
-				this.root.addEventListener('focusin', function () { self.paused = true; });
-				this.root.addEventListener('focusout', function () { self.paused = false; });
+				this.bind(this.root, 'mouseenter', function () { self.paused = true; });
+				this.bind(this.root, 'mouseleave', function () { self.paused = false; });
+				this.bind(this.root, 'focusin', function () { self.paused = true; });
+				this.bind(this.root, 'focusout', function () { self.paused = false; });
 			}
-			doc.addEventListener('mygal:open', function () { self.lbOpen = true; });
-			doc.addEventListener('mygal:close', function () { self.lbOpen = false; });
-			doc.addEventListener('visibilitychange', function () { self.paused = doc.hidden; });
+			this.bind(doc, 'mygal:open', function () { self.lbOpen = true; });
+			this.bind(doc, 'mygal:close', function () { self.lbOpen = false; });
+			this.bind(doc, 'visibilitychange', function () { self.paused = doc.hidden; });
 			this.start();
 		}
 
 		this.update(true);
 	}
+
+	// Add a window/document listener that destroy() can remove again.
+	Slider.prototype.bind = function (target, type, fn) {
+		target.addEventListener(type, fn);
+		this.offs.push(function () { target.removeEventListener(type, fn); });
+	};
+
+	Slider.prototype.destroy = function () {
+		this.stop();
+		if (this.ro) { this.ro.disconnect(); this.ro = null; }
+		this.offs.forEach(function (off) { off(); });
+		this.offs = [];
+	};
 
 	Slider.prototype.start = function () {
 		var self = this;
@@ -647,7 +737,7 @@
 			base = self.offsetFor(self.index);
 		});
 
-		doc.addEventListener('pointermove', function (e) {
+		this.bind(doc, 'pointermove', function (e) {
 			if (!down || e.pointerId !== down.pid) { return; }
 			var dx = e.clientX - down.x, dy = e.clientY - down.y;
 			if (!down.active) {
@@ -684,8 +774,8 @@
 			self.goTo(self.index);
 			self.restart();
 		}
-		doc.addEventListener('pointerup', end);
-		doc.addEventListener('pointercancel', end);
+		this.bind(doc, 'pointerup', end);
+		this.bind(doc, 'pointercancel', end);
 
 		// Don't open the lightbox after a drag.
 		vp.addEventListener('click', function (e) {
@@ -697,15 +787,41 @@
 	};
 
 	/* ---------- boot ---------- */
+	var instances = [];
+
 	function init(scope) {
+		// Tear down galleries whose markup was removed or re-created by another script.
+		instances = instances.filter(function (g) {
+			if (doc.documentElement.contains(g.root) && !g.stale()) { return true; }
+			g.destroy();
+			if (g.root.__mygal === g) { g.root.__mygal = null; }
+			return false;
+		});
 		qsa('.mygal[data-mygal]', scope).forEach(function (r) {
 			if (r.__mygal) { return; }
 			r.__mygal = new Gallery(r);
+			instances.push(r.__mygal);
 		});
 	}
 
 	if (doc.readyState === 'loading') { doc.addEventListener('DOMContentLoaded', function () { init(doc); }); }
 	else { init(doc); }
+
+	// Self-heal: if a theme/plugin script re-creates the gallery markup after we booted
+	// (e.g. element.innerHTML = element.innerHTML), initialise the fresh copy.
+	// Watching stops shortly after page load to keep this cheap.
+	(function watch() {
+		if (!win.MutationObserver) { return; }
+		var queued = false;
+		var mo = new MutationObserver(function () {
+			if (queued) { return; }
+			queued = true;
+			(win.requestAnimationFrame || win.setTimeout)(function () { queued = false; init(doc); });
+		});
+		mo.observe(doc.documentElement, { childList: true, subtree: true });
+		function stopLater() { setTimeout(function () { mo.disconnect(); }, 5000); }
+		if (doc.readyState === 'complete') { stopLater(); } else { win.addEventListener('load', stopLater); }
+	})();
 
 	// For page builders / AJAX: window.mygalInit(container)
 	win.mygalInit = init;

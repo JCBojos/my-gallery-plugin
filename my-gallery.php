@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       My Gallery
  * Description:       Fully dynamic image & video gallery with categories. Choose grid or slider in the settings, zoomable lightbox, hover effects, bulk upload and demo content. Use the shortcode [my_gallery].
- * Version:           1.0.0
+ * Version:           1.0.2
  * Requires at least: 5.8
  * Requires PHP:      7.2
  * Author:            My Gallery
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Block direct access.
 }
 
-define( 'MYGAL_VERSION', '1.0.0' );
+define( 'MYGAL_VERSION', '1.0.2' );
 define( 'MYGAL_FILE', __FILE__ );
 define( 'MYGAL_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MYGAL_URL', plugin_dir_url( __FILE__ ) );
